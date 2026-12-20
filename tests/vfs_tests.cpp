@@ -42,6 +42,8 @@ TEST_CASE("Setup.", "[cleanup]")
 
 #include "shared_memory_tests.hpp"
 
+#include "virtual_array_tests.hpp"
+
 #include "watcher_tests.hpp"
 
 TEST_CASE("Teardown.", "[cleanup]")
@@ -50,4 +52,4 @@ TEST_CASE("Teardown.", "[cleanup]")
     std::filesystem::remove_all(test_directory + "/test");
 }
 
-// TODO : Virtual Array, Pipe, Virtual Allocator tests.
+// TODO : Pipe, Virtual Allocator tests.

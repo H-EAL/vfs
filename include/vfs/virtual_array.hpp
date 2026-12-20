@@ -19,20 +19,12 @@ namespace vfs {
 
     private:
         //------------------------------------------------------------------------------------------
-        static constexpr int32_t compute_max_page_count(float num)
-        {
-            const auto inum = static_cast<int32_t>(num);
-            return (num == static_cast<float>(inum)) ? inum : (inum + (num > 0 ? 1 : 0));
-        }
-
-    private:
-        //------------------------------------------------------------------------------------------
         static constexpr auto page_size             = 0x1000; // 4kB
         static constexpr auto element_size          = sizeof(T);
         static constexpr auto elements_per_page     = page_size / element_size;
         static constexpr auto invalid_index         = UINT32_MAX;
         static constexpr auto control_bits_per_page = page_size * 8;
-        static constexpr auto max_page_count        = compute_max_page_count(float(_MaxElementCount) / float(elements_per_page));
+        static constexpr auto max_page_count        = int32_t((uint64_t(_MaxElementCount) + elements_per_page - 1) / elements_per_page);
 
     public:
         //------------------------------------------------------------------------------------------
@@ -270,7 +262,8 @@ namespace vfs {
         //------------------------------------------------------------------------------------------
         void init()
         {
-            pArray_ = virtual_allocator::template reserve<T>(_MaxElementCount);
+            // Whole pages, as grow() commits whole pages up to max_page_count.
+            pArray_ = static_cast<T*>(virtual_allocator::reserve(int64_t(max_page_count) * page_size));
             vfs_check(pArray_ != nullptr);
 
             pControlRegister_ = virtual_allocator::reserve<std::atomic<uint64_t>>((_MaxElementCount / sizeof(uint64_t)) + 1);
@@ -313,17 +306,28 @@ namespace vfs {
         void grow(uint32_t pageCount)
         {
             const auto pArrayOffset             = reinterpret_cast<uint8_t*>(pArray_) + pageCount_ * page_size;
-            [[maybe_unused]] const auto pData   = virtual_allocator::commit(pArrayOffset, pageCount * page_size);
-            vfs_check(pData != nullptr);
+            const auto pData                    = virtual_allocator::commit(pArrayOffset, int64_t(pageCount) * page_size);
+            abortIfNotCommitted(pData);
             pageCount_ += pageCount;
 
             const auto neededControlRegisterPageCount = uint32_t(elements_per_page * pageCount_ / control_bits_per_page) + 1 - controlRegisterPageCount_;
             if (neededControlRegisterPageCount > 0)
             {
                 const auto pRegisterOffset      = reinterpret_cast<uint8_t*>(pControlRegister_) + controlRegisterPageCount_ * page_size;
-                [[maybe_unused]] const auto p   = virtual_allocator::commit(pRegisterOffset, neededControlRegisterPageCount * page_size);
-                vfs_check(p != nullptr);
+                const auto p                    = virtual_allocator::commit(pRegisterOffset, int64_t(neededControlRegisterPageCount) * page_size);
+                abortIfNotCommitted(p);
                 controlRegisterPageCount_ += neededControlRegisterPageCount;
+            }
+        }
+
+        //------------------------------------------------------------------------------------------
+        static void abortIfNotCommitted(const void *pCommitted)
+        {
+            if (pCommitted == nullptr)
+            {
+                // Writing to the array would crash later and elsewhere, abort is harsh but will do for now
+                vfs_critical("Cannot commit virtual array memory");
+                abort();
             }
         }
 
