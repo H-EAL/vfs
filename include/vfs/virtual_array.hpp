@@ -25,6 +25,8 @@ namespace vfs {
         static constexpr auto invalid_index         = UINT32_MAX;
         static constexpr auto control_bits_per_page = page_size * 8;
         static constexpr auto max_page_count        = int32_t((uint64_t(_MaxElementCount) + elements_per_page - 1) / elements_per_page);
+        static constexpr auto array_reserved_size   = int64_t(max_page_count) * page_size;
+        static constexpr auto register_reserved_size= int64_t((_MaxElementCount / sizeof(uint64_t)) + 1) * int64_t(sizeof(std::atomic<uint64_t>));
 
     public:
         //------------------------------------------------------------------------------------------
@@ -166,8 +168,14 @@ namespace vfs {
                 }
             }
             
-            virtual_allocator::deallocate(pArray_);
-            virtual_allocator::deallocate(pControlRegister_);
+            if (pArray_ != nullptr)
+            {
+                virtual_allocator::deallocate(pArray_, array_reserved_size);
+            }
+            if (pControlRegister_ != nullptr)
+            {
+                virtual_allocator::deallocate(pControlRegister_, register_reserved_size);
+            }
 
             reset();
         }
@@ -263,10 +271,10 @@ namespace vfs {
         void init()
         {
             // Whole pages, as grow() commits whole pages up to max_page_count.
-            pArray_ = static_cast<T*>(virtual_allocator::reserve(int64_t(max_page_count) * page_size));
+            pArray_ = static_cast<T*>(virtual_allocator::reserve(array_reserved_size));
             vfs_check(pArray_ != nullptr);
 
-            pControlRegister_ = virtual_allocator::reserve<std::atomic<uint64_t>>((_MaxElementCount / sizeof(uint64_t)) + 1);
+            pControlRegister_ = static_cast<std::atomic<uint64_t>*>(virtual_allocator::reserve(register_reserved_size));
             vfs_check(pControlRegister_ != nullptr);
 
             grow(1);

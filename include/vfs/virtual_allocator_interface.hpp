@@ -28,9 +28,10 @@ namespace vfs {
         }
 
         //------------------------------------------------------------------------------------------
-        static bool deallocate(void *pAddr)
+        // size is the size the address was reserved with.
+        static bool deallocate(void *pAddr, int64_t size)
         {
-            return _Impl::deallocate(pAddr);
+            return _Impl::deallocate(pAddr, size);
         }
     };
     

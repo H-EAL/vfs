@@ -14,7 +14,8 @@ namespace vfs {
         //------------------------------------------------------------------------------------------
         static void* reserve(int64_t size)
         {
-            return mmap(nullptr, size, PROT_NONE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+            const auto pAddr = mmap(nullptr, size, PROT_NONE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+            return pAddr != MAP_FAILED ? pAddr : nullptr;
         }
         //------------------------------------------------------------------------------------------
         static void* commit(void *pAddr, int64_t size)
@@ -22,9 +23,9 @@ namespace vfs {
             return mprotect(pAddr, size, PROT_READ | PROT_WRITE) == 0 ? pAddr : nullptr;
         }
         //------------------------------------------------------------------------------------------
-        static bool deallocate(void *pAddr)
+        static bool deallocate(void *pAddr, int64_t size)
         {
-            return munmap(pAddr, 0);
+            return munmap(pAddr, size) == 0;
         }
     };
 

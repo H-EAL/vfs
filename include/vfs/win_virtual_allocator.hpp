@@ -20,7 +20,7 @@ namespace vfs {
             return VirtualAlloc(pAddr, size, MEM_COMMIT, PAGE_READWRITE);
         }
         //------------------------------------------------------------------------------------------
-        static bool deallocate(void *pAddr)
+        static bool deallocate(void *pAddr, int64_t /*size*/)
         {
             return VirtualFree(pAddr, 0, MEM_RELEASE) == TRUE;
         }
